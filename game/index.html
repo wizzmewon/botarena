@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable duel arena for autonomous bots</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--line:#30363d;--text:#e6edf3;--muted:#8b949e;
+        --a:#f0883e;--b:#58a6ff;--good:#3fb950;--bad:#f85149;--gold:#d29922}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+  header{padding:18px 24px 0;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+  h1{margin:0;font-size:30px;letter-spacing:.5px}
+  h1 .arena{color:var(--gold)}
+  .tag{color:var(--muted)}
+  nav{display:flex;gap:8px;padding:14px 24px 0;flex-wrap:wrap}
+  nav button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-bottom:none;
+    padding:9px 18px;border-radius:10px 10px 0 0;cursor:pointer;font-size:15px}
+  nav button.on{background:var(--panel2);color:var(--gold);font-weight:600}
+  main{margin:0 24px 28px;background:var(--panel2);border:1px solid var(--line);border-radius:0 12px 12px 12px;padding:20px}
+  .screen{display:none}.screen.on{display:block}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
+  label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:13px}
+  select,input,textarea{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px}
+  button.act{background:var(--gold);color:#111;border:none;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer}
+  button.ghost{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer}
+  button:disabled{opacity:.45;cursor:default}
+  .cards{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;margin:14px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
+  .card .name{font-size:20px;font-weight:700}
+  .card.a .name{color:var(--a)}.card.b .name{color:var(--b)}
+  .score{font-size:40px;font-weight:800;line-height:1.1}
+  .capbar{height:10px;background:#0a0d12;border-radius:5px;overflow:hidden;margin:8px 0 4px}
+  .capbar div{height:100%}
+  .card.a .capbar div{background:var(--a)}.card.b .capbar div{background:var(--b)}
+  .vs{align-self:center;font-size:22px;color:var(--muted);font-weight:700}
+  .order{background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:14px;margin:12px 0;font-size:17px}
+  .order .why{color:var(--muted);font-size:14px;margin-top:6px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  tr.cur{background:#2a2113}
+  .winA{color:var(--a);font-weight:700}.winB{color:var(--b);font-weight:700}.muted{color:var(--muted)}
+  .meta{font-family:ui-monospace,Consolas,monospace;color:var(--muted);font-size:13px}
+  .meta b{color:var(--text)}
+  pre{background:#0a0d12;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-size:13.5px}
+  textarea{width:100%;min-height:110px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.vs{text-align:center}}
+  input[type=range]{width:320px}
+  .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bot<span class="arena">Arena</span></h1>
+  <span class="tag">Sealed-bid delivery duels between autonomous bots — every duel replayable from its seed.</span>
+</header>
+<nav id="tabs">
+  <button data-s="arena" class="on">Arena</button>
+  <button data-s="replay">Replay</button>
+  <button data-s="board">Leaderboard</button>
+  <button data-s="compare">Version comparison</button>
+  <button data-s="dev">Developer</button>
+</nav>
+<main>
+
+<!-- ============ ARENA ============ -->
+<section id="s-arena" class="screen on">
+  <div class="row">
+    <label>Bot A <select id="aBot"></select></label>
+    <label>Bot B <select id="bBot"></select></label>
+    <label>Seed <input id="seed" value="arena-1" size="14"></label>
+    <button class="act" id="newDuel">New duel</button>
+    <button class="ghost" id="playBtn">▶ Play</button>
+    <button class="ghost" id="stepBack">◀ Step</button>
+    <button class="ghost" id="stepFwd">Step ▶</button>
+    <span class="meta" id="arenaMeta"></span>
+  </div>
+  <div class="cards">
+    <div class="card a"><div class="name" id="nameA">—</div><div class="score" id="scoreA">0</div>
+      <div class="capbar"><div id="capBarA" style="width:100%"></div></div>
+      <div class="muted" id="capA">capacity 24 / 24</div></div>
+    <div class="vs" id="vsLabel">VS</div>
+    <div class="card b"><div class="name" id="nameB">—</div><div class="score" id="scoreB">0</div>
+      <div class="capbar"><div id="capBarB" style="width:100%"></div></div>
+      <div class="muted" id="capB">capacity 24 / 24</div></div>
+  </div>
+  <div class="order" id="orderPanel">Pick two bots and a seed, then press <b>New duel</b>.</div>
+  <div id="arenaLog"></div>
+</section>
+
+<!-- ============ REPLAY ============ -->
+<section id="s-replay" class="screen">
+  <div class="row">
+    <label>Bot A <select id="rBotA"></select></label>
+    <label>Bot B <select id="rBotB"></select></label>
+    <label>Seed <input id="rSeed" value="arena-1" size="14"></label>
+    <button class="act" id="loadReplay">Load replay</button>
+    <button class="ghost" id="rBack">◀</button>
+    <input type="range" id="rSlider" min="0" max="60" value="0">
+    <button class="ghost" id="rFwd">▶</button>
+    <span class="meta" id="replayMeta"></span>
+  </div>
+  <div class="order" id="replayPanel">A finished duel is fully determined by its seed and the two bots.
+    Load one and step through every order to see why it was won or lost.</div>
+  <div id="replayLog"></div>
+</section>
+
+<!-- ============ LEADERBOARD ============ -->
+<section id="s-board" class="screen">
+  <div class="row">
+    <label>Seeds per pair <input id="boardSeeds" type="number" value="10" min="1" max="100" style="width:80px"></label>
+    <button class="act" id="runBoard">Run round-robin</button>
+    <span class="muted">Every pair of built-in bots, both seat orders (each duel already plays the
+      order sequence twice with seats swapped). League points: 3 per win, 1 per draw.</span>
+  </div>
+  <div id="boardOut"><p class="muted">Not run yet.</p></div>
+</section>
+
+<!-- ============ COMPARE ============ -->
+<section id="s-compare" class="screen">
+  <div class="row">
+    <label>Bot <select id="cBot"></select></label>
+    <label>Version X <select id="cVerX"><option value="v1">v1</option><option value="v2">v2</option></select></label>
+    <label>Version Y <select id="cVerY"><option value="v2">v2</option><option value="v1">v1</option></select></label>
+    <label>Seeds <input id="cSeeds" type="number" value="5" min="1" max="50" style="width:70px"></label>
+    <button class="act" id="runCompare">Compare versions</button>
+  </div>
+  <p class="muted">Version X and version Y face the same three opponents on the same seeds.
+    The table shows the score difference; below it, every order whose result changed between versions.</p>
+  <div id="compareOut"><p class="muted">Not run yet.</p></div>
+</section>
+
+<!-- ============ DEVELOPER ============ -->
+<section id="s-dev" class="screen">
+  <div class="grid2">
+    <div>
+      <h3>The bot interface</h3>
+      <p>A bot is a JavaScript function. On every order it receives the visible state and returns
+         one hidden integer bid, or <code>null</code> to pass. A bid is valid only if it is above
+         the bot's cost (3 points per capacity unit), not above the price ceiling, and the bot has
+         enough capacity left. The lowest valid bid wins; equal bids go to the fixed seat priority
+         (seat 0). The winner spends the capacity and earns its bid minus its cost.</p>
+<pre>// state = {
+//   order: { size, ceiling },   // capacity units needed, max price
+//   capacity,                   // your remaining capacity (starts 24)
+//   ordersLeft,                 // orders remaining incl. this one
+//   score, opponentScore,       // running totals this duel
+//   seat,                       // 0 or 1 (seat 0 wins ties)
+//   leg,                        // 0 or 1 (seats swap in leg 1)
+//   history                     // revealed orders so far this leg
+// }
+// return an integer bid, or null to pass.
+function myBot(state) {
+  const cost = 3 * state.order.size;
+  if (state.capacity &lt; state.order.size) return null;
+  return Math.min(state.order.ceiling, cost + 2);
+}</pre>
+      <h3>Try your own bot</h3>
+      <p>Paste a bot function body (it receives <code>state</code>), name it, and it joins the
+         bot pickers everywhere in the arena.</p>
+      <div class="row">
+        <label>Name <input id="customName" value="MyBot" size="12"></label>
+        <button class="act" id="addCustom">Add bot</button>
+        <span class="muted" id="customMsg"></span>
+      </div>
+      <textarea id="customCode">const cost = 3 * state.order.size;
+if (state.capacity &lt; state.order.size) return null;
+const margin = state.ordersLeft &gt; 10 ? 1 : 4;
+return Math.min(state.order.ceiling, cost + margin);</textarea>
+    </div>
+    <div>
+      <h3>Duel log export / import (JSON)</h3>
+      <p>Export the current arena duel as JSON, or paste a duel log and import it into the
+         replay screen. The log carries the seed, both bots, every order with both bids, the
+         winner and the reason — enough to reproduce the duel exactly.</p>
+      <div class="row">
+        <button class="act" id="exportBtn">Export current duel</button>
+        <button class="ghost" id="importBtn">Import into replay</button>
+        <span class="muted" id="ioMsg"></span>
+      </div>
+      <textarea id="ioText" placeholder="Duel log JSON appears here…"></textarea>
+      <h3>Determinism</h3>
+      <p>The order sequence is generated from the seed with a seeded PRNG (mulberry32), and every
+         built-in bot is a pure function of the visible state plus its own seeded stream. Same seed
+         + same two bots ⇒ byte-identical duel log, every time. The short hash shown in the arena
+         and replay is a fingerprint of that log: if two runs show the same hash, they are the
+         same duel.</p>
+      <h3>Rules in short</h3>
+      <ul>
+        <li>A duel is exactly 30 delivery orders, played twice with seats swapped (60 orders total).</li>
+        <li>Each order needs 1–5 capacity units and pays at most 8–28 points (its price ceiling).</li>
+        <li>Each bot starts each leg with 24 capacity units; cost is 3 points per unit.</li>
+        <li>Sealed bids: neither bot sees the other's bid before both are in.</li>
+        <li>Higher total score over both legs wins; equal totals are a draw.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+<script>
+'use strict';
+/* ================= BotArena engine =================
+   Pure, deterministic, no network. The same code runs the arena,
+   the replay, the leaderboard and the version comparison. */
+
+const ORDERS_PER_LEG = 30;
+const START_CAPACITY = 24;
+const COST_PER_UNIT = 3;
+
+/* Seeded PRNG (mulberry32) + string-seed hashing (xmur3-style). */
+function hashSeed(str) {
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return h >>> 0;
+}
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/* Short fingerprint of a duel log (cyrb53). */
+function logHash(log) {
+  const s = JSON.stringify(log.entries);
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+}
+
+/* The 30 orders of a duel, generated from the seed alone.
+   size 1..5 capacity units, ceiling 8..28 points, always leaving
+   at least a small valid bidding range above cost. */
+function ordersForSeed(seed) {
+  const rng = mulberry32(hashSeed('orders:' + seed));
+  const orders = [];
+  for (let i = 0; i < ORDERS_PER_LEG; i++) {
+    const size = 1 + Math.floor(rng() * 5);
+    const cost = COST_PER_UNIT * size;
+    const lo = Math.max(8, cost + 2);
+    const ceiling = Math.min(28, lo + Math.floor(rng() * (28 - lo + 1)));
+    orders.push({ size, ceiling });
+  }
+  return orders;
+}
+
+function bidProblem(bid, order, capacity) {
+  if (bid === null || bid === undefined) return 'passed';
+  if (!Number.isInteger(bid)) return 'bid was not an integer';
+  if (capacity < order.size) return 'not enough capacity left';
+  if (bid <= COST_PER_UNIT * order.size) return 'bid not above cost (' + COST_PER_UNIT * order.size + ')';
+  if (bid > order.ceiling) return 'bid above the price ceiling';
+  return null;
+}
+
+/* Run a full duel: the order sequence twice, seats swapped.
+   botA/botB are bot definitions {id, name, create(seed) -> fn}.
+   Seat 0 holds the fixed tie priority. Returns the full log. */
+function runDuel(botA, botB, seed) {
+  const orders = ordersForSeed(seed);
+  const entries = [];
+  let totalA = 0, totalB = 0;
+  for (let leg = 0; leg < 2; leg++) {
+    const seatOfA = leg === 0 ? 0 : 1;
+    const fnA = botA.create(seed + ':A:leg' + leg);
+    const fnB = botB.create(seed + ':B:leg' + leg);
+    let capA = START_CAPACITY, capB = START_CAPACITY;
+    const history = [];
+    for (let i = 0; i < orders.length; i++) {
+      const order = orders[i];
+      const base = { order, ordersLeft: orders.length - i, leg, history: history.slice() };
+      const bidA = fnA({ ...base, capacity: capA, score: totalA, opponentScore: totalB, seat: seatOfA });
+      const bidB = fnB({ ...base, capacity: capB, score: totalB, opponentScore: totalA, seat: 1 - seatOfA });
+      const probA = bidProblem(bidA, order, capA);
+      const probB = bidProblem(bidB, order, capB);
+      let winner = null, reason;
+      if (!probA && !probB) {
+        if (bidA < bidB) { winner = 'A'; reason = botA.name + ' bid lower (' + bidA + ' < ' + bidB + ')'; }
+        else if (bidB < bidA) { winner = 'B'; reason = botB.name + ' bid lower (' + bidB + ' < ' + bidA + ')'; }
+        else {
+          winner = seatOfA === 0 ? 'A' : 'B';
+          reason = 'equal bids (' + bidA + '); seat priority decides for ' +
+                   (winner === 'A' ? botA.name : botB.name) + ' (seat 0)';
+        }
+      } else if (!probA) { winner = 'A'; reason = botB.name + ' ' + probB + '; ' + botA.name + ' wins unopposed'; }
+      else if (!probB) { winner = 'B'; reason = botA.name + ' ' + probA + '; ' + botB.name + ' wins unopposed'; }
+      else reason = 'no valid bid (' + botA.name + ' ' + probA + ', ' + botB.name + ' ' + probB + '); order unfilled';
+      let earned = 0;
+      if (winner === 'A') { capA -= order.size; earned = bidA - COST_PER_UNIT * order.size; totalA += earned; }
+      if (winner === 'B') { capB -= order.size; earned = bidB - COST_PER_UNIT * order.size; totalB += earned; }
+      const entry = { leg, index: i, size: order.size, ceiling: order.ceiling,
+        bidA: bidA ?? null, bidB: bidB ?? null, winner, reason, earned,
+        capA, capB, scoreA: totalA, scoreB: totalB };
+      entries.push(entry);
+      history.push(entry);
+    }
+  }
+  const log = { seed, botA: botA.id, botB: botB.id, nameA: botA.name, nameB: botB.name,
+    entries, totalA, totalB,
+    result: totalA > totalB ? 'A' : totalB > totalA ? 'B' : 'draw' };
+  log.hash = logHash(log);
+  return log;
+}
+
+/* ================= Built-in bots =================
+   Each bot is deterministic. v1/v2 are two tunings of the same
+   idea, which is what the version comparison screen compares. */
+function clampBid(state, bid) {
+  const cost = COST_PER_UNIT * state.order.size;
+  if (state.capacity < state.order.size) return null;
+  if (bid <= cost) bid = cost + 1;
+  if (bid > state.order.ceiling) return null;
+  return bid;
+}
+const BOTS = [
+  { id: 'sprint', name: 'Sprint', desc: 'Bids just above cost to win volume.',
+    create(seed, version) {
+      const margin = version === 'v2' ? 2 : 1;
+      return (s) => clampBid(s, COST_PER_UNIT * s.order.size + margin);
+    } },
+  { id: 'marge', name: 'Marge', desc: 'Bids for margin: most of the way to the ceiling.',
+    create(seed, version) {
+      const share = version === 'v2' ? 0.6 : 0.78;
+      return (s) => {
+        const cost = COST_PER_UNIT * s.order.size;
+        // Capacity is scarce (24 units for 30 orders): skip thin orders
+        // early so there is capacity left for fat ones.
+        if (s.order.ceiling - cost < 6 && s.ordersLeft > 8) return null;
+        return clampBid(s, cost + Math.max(1, Math.round((s.order.ceiling - cost) * share)));
+      };
+    } },
+  { id: 'taktik', name: 'Taktik', desc: 'Adapts to remaining capacity and orders left.',
+    create(seed, version) {
+      return (s) => {
+        const cost = COST_PER_UNIT * s.order.size;
+        const headroom = s.order.ceiling - cost;
+        if (headroom < 1 || s.capacity < s.order.size) return null;
+        // Selectivity: 24 capacity units cannot cover 30 orders, so only
+        // contest orders whose margin per capacity unit clears a bar that
+        // falls as the leg runs out (spend what is left at the end).
+        const valuePerUnit = headroom / s.order.size;
+        const urgency = 1 - s.ordersLeft / ORDERS_PER_LEG;
+        const capacityPressure = s.capacity / Math.max(1, s.ordersLeft * 1.6);
+        let bar = 3.4 - 2.3 * urgency - Math.max(0, capacityPressure - 0.8);
+        if (version === 'v2') bar -= 0.7;
+        if (valuePerUnit < bar && s.ordersLeft > 4) return null;
+        // Bid share: scarce capacity -> hold out for margin; plenty or
+        // late leg -> bid low and take the volume.
+        let share = capacityPressure > 1.1 ? 0.15 : capacityPressure > 0.65 ? 0.38 : 0.62;
+        if (s.ordersLeft <= 5) share = Math.min(share, 0.2);
+        if (version === 'v2') share = Math.max(0.05, share - 0.12);
+        return clampBid(s, cost + Math.max(1, Math.round(headroom * share)));
+      };
+    } },
+  { id: 'zufall', name: 'Zufall-fix', desc: 'Seeded pseudo-random bids (deterministic per seed).',
+    create(seed, version) {
+      const rng = mulberry32(hashSeed('zufall:' + seed));
+      return (s) => {
+        const cost = COST_PER_UNIT * s.order.size;
+        const headroom = s.order.ceiling - cost;
+        if (headroom < 1 || s.capacity < s.order.size) return null;
+        const passChance = version === 'v2' ? 0.08 : 0.18;
+        if (rng() < passChance) return null;
+        return clampBid(s, cost + 1 + Math.floor(rng() * headroom));
+      };
+    } },
+  { id: 'spar', name: 'Sparfuchs', desc: 'Only bids when the margin on offer is fat.',
+    create(seed, version) {
+      const need = version === 'v2' ? 5 : 8;
+      return (s) => {
+        const cost = COST_PER_UNIT * s.order.size;
+        if (s.order.ceiling - cost < need && s.ordersLeft > 6) return null;
+        return clampBid(s, cost + Math.max(1, Math.round((s.order.ceiling - cost) * 0.35)));
+      };
+    } },
+];
+const botById = (id) => BOTS.find((b) => b.id === id) || BOTS[0];
+/* A bot definition pinned to a version, for comparisons. */
+function versioned(bot, version) {
+  return { id: bot.id + '-' + version, name: bot.name + ' ' + version,
+           create: (seed) => bot.create(seed, version) };
+}
+</script>
+<script>
+'use strict';
+/* ================= UI ================= */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+document.querySelectorAll('#tabs button').forEach((btn) => {
+  btn.onclick = () => {
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b === btn));
+    document.querySelectorAll('.screen').forEach((s) =>
+      s.classList.toggle('on', s.id === 's-' + btn.dataset.s));
+  };
+});
+
+function fillPickers() {
+  for (const id of ['aBot', 'bBot', 'rBotA', 'rBotB', 'cBot']) {
+    const sel = $(id), keep = sel.value;
+    sel.innerHTML = BOTS.map((b) =>
+      '<option value="' + b.id + '">' + esc(b.name) + ' — ' + esc(b.desc) + '</option>').join('');
+    if (keep && botById(keep)) sel.value = keep;
+  }
+  $('aBot').value = 'taktik'; $('bBot').value = 'sprint';
+  $('rBotA').value = 'taktik'; $('rBotB').value = 'sprint';
+  $('cBot').value = 'taktik';
+}
+fillPickers();
+
+function logTable(log, upto) {
+  const rows = log.entries.slice(0, upto).map((e, i) =>
+    '<tr' + (i === upto - 1 ? ' class="cur"' : '') + '><td>' + (e.leg + 1) + '.' + (e.index + 1) +
+    '</td><td>' + e.size + '</td><td>' + e.ceiling + '</td><td>' +
+    (e.bidA ?? 'pass') + '</td><td>' + (e.bidB ?? 'pass') + '</td><td class="' +
+    (e.winner === 'A' ? 'winA' : e.winner === 'B' ? 'winB' : 'muted') + '">' +
+    (e.winner === 'A' ? esc(log.nameA) : e.winner === 'B' ? esc(log.nameB) : '—') +
+    (e.earned ? ' +' + e.earned : '') + '</td><td>' + e.capA + ' / ' + e.capB +
+    '</td><td>' + e.scoreA + ' : ' + e.scoreB + '</td></tr>').join('');
+  return '<table><tr><th>Leg.order</th><th>Size</th><th>Ceiling</th><th>' + esc(log.nameA) +
+    ' bid</th><th>' + esc(log.nameB) + ' bid</th><th>Winner</th><th>Capacity A/B</th>' +
+    '<th>Score A:B</th></tr>' + rows + '</table>';
+}
+function orderPanelHtml(log, step) {
+  if (step === 0) return 'Duel ready: 30 orders, then the same 30 with seats swapped. ' +
+    'Press <b>Step ▶</b> or <b>Play</b>. Seed <b>' + esc(log.seed) + '</b> · log hash <b>' + log.hash + '</b>';
+  const e = log.entries[step - 1];
+  const done = step >= log.entries.length;
+  let html = '<b>Leg ' + (e.leg + 1) + ' · order ' + (e.index + 1) + ' of 30</b> — size ' + e.size +
+    ' units, ceiling ' + e.ceiling + ' points (cost ' + COST_PER_UNIT * e.size + '). ' +
+    esc(log.nameA) + ' bid <b>' + (e.bidA ?? 'pass') + '</b>, ' + esc(log.nameB) +
+    ' bid <b>' + (e.bidB ?? 'pass') + '</b>.' +
+    '<div class="why">Why: ' + esc(e.reason) + (e.earned ? ' · earned +' + e.earned + ' points' : '') + '</div>';
+  if (done) {
+    html += '<div style="margin-top:8px;font-size:19px">' +
+      (log.result === 'draw'
+        ? '🤝 <b>Draw</b> ' + log.totalA + ' : ' + log.totalB
+        : '🏆 <b>' + esc(log.result === 'A' ? log.nameA : log.nameB) + '</b> wins ' +
+          log.totalA + ' : ' + log.totalB) +
+      ' <span class="pill">seed ' + esc(log.seed) + '</span> <span class="pill">hash ' + log.hash + '</span></div>';
+  }
+  return html;
+}
+
+/* ---- Arena ---- */
+let arena = { log: null, step: 0, timer: null };
+function renderArena() {
+  const { log, step } = arena;
+  if (!log) return;
+  const e = step > 0 ? log.entries[step - 1] : null;
+  $('nameA').textContent = log.nameA; $('nameB').textContent = log.nameB;
+  $('scoreA').textContent = e ? e.scoreA : 0;
+  $('scoreB').textContent = e ? e.scoreB : 0;
+  const capA = e ? e.capA : START_CAPACITY, capB = e ? e.capB : START_CAPACITY;
+  $('capBarA').style.width = (capA / START_CAPACITY * 100) + '%';
+  $('capBarB').style.width = (capB / START_CAPACITY * 100) + '%';
+  $('capA').textContent = 'capacity ' + capA + ' / ' + START_CAPACITY;
+  $('capB').textContent = 'capacity ' + capB + ' / ' + START_CAPACITY;
+  $('vsLabel').textContent = step >= log.entries.length ? 'FINAL'
+    : 'leg ' + ((e ? e.leg : 0) + 1) + ' · ' + step + '/60';
+  $('arenaMeta').innerHTML = 'seed <b>' + esc(log.seed) + '</b> · hash <b>' + log.hash + '</b>';
+  $('orderPanel').innerHTML = orderPanelHtml(log, step);
+  $('arenaLog').innerHTML = step ? logTable(log, step) : '';
+}
+function stopPlay() { if (arena.timer) { clearInterval(arena.timer); arena.timer = null; $('playBtn').textContent = '▶ Play'; } }
+$('newDuel').onclick = () => {
+  stopPlay();
+  arena.log = runDuel(botById($('aBot').value), botById($('bBot').value), $('seed').value || 'arena-1');
+  arena.step = 0; renderArena();
+};
+$('stepFwd').onclick = () => { stopPlay(); if (arena.log) { arena.step = Math.min(60, arena.step + 1); renderArena(); } };
+$('stepBack').onclick = () => { stopPlay(); if (arena.log) { arena.step = Math.max(0, arena.step - 1); renderArena(); } };
+$('playBtn').onclick = () => {
+  if (!arena.log) $('newDuel').onclick();
+  if (arena.timer) { stopPlay(); return; }
+  if (arena.step >= 60) arena.step = 0;
+  $('playBtn').textContent = '⏸ Pause';
+  arena.timer = setInterval(() => {
+    arena.step++; renderArena();
+    if (arena.step >= 60) stopPlay();
+  }, 650);
+};
+$('newDuel').onclick();
+
+/* ---- Replay ---- */
+let replay = { log: null, step: 0 };
+function renderReplay() {
+  const { log, step } = replay;
+  if (!log) return;
+  $('rSlider').max = log.entries.length; $('rSlider').value = step;
+  $('replayMeta').innerHTML = 'seed <b>' + esc(log.seed) + '</b> · hash <b>' + log.hash +
+    '</b> · order ' + step + '/' + log.entries.length;
+  $('replayPanel').innerHTML = orderPanelHtml(log, step);
+  $('replayLog').innerHTML = step ? logTable(log, step) : '';
+}
+$('loadReplay').onclick = () => {
+  replay.log = runDuel(botById($('rBotA').value), botById($('rBotB').value), $('rSeed').value || 'arena-1');
+  replay.step = 0; renderReplay();
+};
+$('rSlider').oninput = () => { replay.step = Number($('rSlider').value); renderReplay(); };
+$('rFwd').onclick = () => { if (replay.log) { replay.step = Math.min(replay.log.entries.length, replay.step + 1); renderReplay(); } };
+$('rBack').onclick = () => { if (replay.log) { replay.step = Math.max(0, replay.step - 1); renderReplay(); } };
+$('loadReplay').onclick();
+
+/* ---- Leaderboard ---- */
+$('runBoard').onclick = () => {
+  const seeds = Math.max(1, Math.min(100, Number($('boardSeeds').value) || 10));
+  const stats = new Map(BOTS.map((b) => [b.id,
+    { bot: b, w: 0, d: 0, l: 0, pts: 0, score: 0, games: 0 }]));
+  for (let i = 0; i < BOTS.length; i++) for (let j = i + 1; j < BOTS.length; j++) {
+    for (let s = 1; s <= seeds; s++) {
+      const log = runDuel(BOTS[i], BOTS[j], 'league-' + s);
+      const A = stats.get(BOTS[i].id), B = stats.get(BOTS[j].id);
+      A.games++; B.games++; A.score += log.totalA; B.score += log.totalB;
+      if (log.result === 'A') { A.w++; B.l++; A.pts += 3; }
+      else if (log.result === 'B') { B.w++; A.l++; B.pts += 3; }
+      else { A.d++; B.d++; A.pts++; B.pts++; }
+    }
+  }
+  const rows = [...stats.values()]
+    .sort((x, y) => y.pts - x.pts || (y.score / y.games) - (x.score / x.games))
+    .map((r, i) => '<tr><td>' + (i + 1) + '. <b>' + esc(r.bot.name) + '</b></td><td>' + r.w +
+      '</td><td>' + r.d + '</td><td>' + r.l + '</td><td><b>' + r.pts + '</b></td><td>' +
+      (r.score / r.games).toFixed(1) + '</td><td>' + r.games + '</td></tr>').join('');
+  $('boardOut').innerHTML = '<table><tr><th>Bot</th><th>Wins</th><th>Draws</th><th>Losses</th>' +
+    '<th>League points</th><th>Avg score</th><th>Duels</th></tr>' + rows + '</table>' +
+    '<p class="muted">Round-robin over ' + seeds + ' seed(s) per pair; every duel plays both seat orders.</p>';
+};
+
+/* ---- Version comparison ---- */
+$('runCompare').onclick = () => {
+  const bot = botById($('cBot').value);
+  const vx = $('cVerX').value, vy = $('cVerY').value;
+  const seeds = Math.max(1, Math.min(50, Number($('cSeeds').value) || 5));
+  const opponents = BOTS.filter((b) => b.id !== bot.id).slice(0, 3);
+  let html = '<table><tr><th>Opponent</th><th>' + esc(bot.name + ' ' + vx) + ' total</th><th>' +
+    esc(bot.name + ' ' + vy) + ' total</th><th>Difference (Y − X)</th><th>Duels won X / Y</th></tr>';
+  const changed = [];
+  for (const opp of opponents) {
+    let tx = 0, ty = 0, wx = 0, wy = 0;
+    for (let s = 1; s <= seeds; s++) {
+      const seed = 'compare-' + s;
+      const lx = runDuel(versioned(bot, vx), opp, seed);
+      const ly = runDuel(versioned(bot, vy), opp, seed);
+      tx += lx.totalA; ty += ly.totalA;
+      if (lx.result === 'A') wx++; if (ly.result === 'A') wy++;
+      for (let k = 0; k < lx.entries.length; k++) {
+        const ex = lx.entries[k], ey = ly.entries[k];
+        if (ex.winner !== ey.winner || ex.bidA !== ey.bidA) {
+          changed.push({ opp: opp.name, seed, leg: ex.leg + 1, index: ex.index + 1,
+            size: ex.size, ceiling: ex.ceiling,
+            x: (ex.bidA ?? 'pass') + ' → ' + (ex.winner || '—'),
+            y: (ey.bidA ?? 'pass') + ' → ' + (ey.winner || '—') });
+        }
+      }
+    }
+    html += '<tr><td><b>' + esc(opp.name) + '</b></td><td>' + tx + '</td><td>' + ty +
+      '</td><td><b>' + (ty - tx > 0 ? '+' : '') + (ty - tx) + '</b></td><td>' + wx + ' / ' + wy + '</td></tr>';
+  }
+  html += '</table><h3>Orders where the result changed (' + changed.length + ')</h3>';
+  html += changed.length
+    ? '<table><tr><th>Opponent</th><th>Seed</th><th>Leg.order</th><th>Size</th><th>Ceiling</th><th>' +
+      vx + ' bid → winner</th><th>' + vy + ' bid → winner</th></tr>' +
+      changed.slice(0, 120).map((c) => '<tr><td>' + esc(c.opp) + '</td><td>' + esc(c.seed) +
+        '</td><td>' + c.leg + '.' + c.index + '</td><td>' + c.size + '</td><td>' + c.ceiling +
+        '</td><td>' + c.x + '</td><td>' + c.y + '</td></tr>').join('') + '</table>' +
+      (changed.length > 120 ? '<p class="muted">…and ' + (changed.length - 120) + ' more.</p>' : '')
+    : '<p class="muted">No order changed between the two versions on these seeds.</p>';
+  $('compareOut').innerHTML = html;
+};
+
+/* ---- Developer: custom bot + JSON io ---- */
+$('addCustom').onclick = () => {
+  const name = $('customName').value.trim() || 'MyBot';
+  try {
+    const fn = new Function('state', $('customCode').value);
+    const probe = fn({ order: { size: 2, ceiling: 20 }, capacity: 24, ordersLeft: 30,
+      score: 0, opponentScore: 0, seat: 0, leg: 0, history: [] });
+    if (probe !== null && !Number.isInteger(probe)) throw new Error('bot must return an integer bid or null');
+    const id = 'custom-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const existing = BOTS.findIndex((b) => b.id === id);
+    const def = { id, name, desc: 'your custom bot', create: () => fn };
+    if (existing >= 0) BOTS[existing] = def; else BOTS.push(def);
+    fillPickers();
+    $('customMsg').textContent = '✓ ' + name + ' added to the bot pickers.';
+  } catch (err) {
+    $('customMsg').textContent = '✗ ' + err.message;
+  }
+};
+$('exportBtn').onclick = () => {
+  if (!arena.log) { $('ioMsg').textContent = 'Run a duel in the arena first.'; return; }
+  $('ioText').value = JSON.stringify(arena.log, null, 2);
+  $('ioMsg').textContent = 'Exported duel ' + arena.log.seed + ' (hash ' + arena.log.hash + ').';
+};
+$('importBtn').onclick = () => {
+  try {
+    const log = JSON.parse($('ioText').value);
+    if (!log || !Array.isArray(log.entries) || !log.seed) throw new Error('not a duel log');
+    log.hash = log.hash || logHash(log);
+    replay.log = log; replay.step = 0; renderReplay();
+    document.querySelector('#tabs button[data-s="replay"]').click();
+    $('ioMsg').textContent = 'Imported into replay.';
+  } catch (err) {
+    $('ioMsg').textContent = '✗ ' + err.message;
+  }
+};
+</script>
+</body>
+</html>
