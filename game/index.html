@@ -5,143 +5,424 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BotArena — replayable duel arena for autonomous bots</title>
 <style>
-  :root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--line:#30363d;--text:#e6edf3;--muted:#8b949e;
-        --a:#f0883e;--b:#58a6ff;--good:#3fb950;--bad:#f85149;--gold:#d29922}
+  :root{
+    --bg:#070a14; --panel:#101627; --panel2:#151d33; --panel3:#1a2440;
+    --line:#263254; --line2:#33447a; --text:#eef2ff; --muted:#93a1c4; --faint:#5f6d94;
+    --a:#ff8a3d; --a2:#ffb03d; --b:#38bdf8; --b2:#818cf8;
+    --gold:#f5b942; --good:#34d399; --bad:#f87171;
+    --shadow:0 18px 44px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.45);
+  }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
-  header{padding:18px 24px 0;display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
-  h1{margin:0;font-size:30px;letter-spacing:.5px}
-  h1 .arena{color:var(--gold)}
-  .tag{color:var(--muted)}
-  nav{display:flex;gap:8px;padding:14px 24px 0;flex-wrap:wrap}
-  nav button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-bottom:none;
-    padding:9px 18px;border-radius:10px 10px 0 0;cursor:pointer;font-size:15px}
-  nav button.on{background:var(--panel2);color:var(--gold);font-weight:600}
-  main{margin:0 24px 28px;background:var(--panel2);border:1px solid var(--line);border-radius:0 12px 12px 12px;padding:20px}
-  .screen{display:none}.screen.on{display:block}
-  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
-  label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:13px}
-  select,input,textarea{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px}
-  button.act{background:var(--gold);color:#111;border:none;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer}
-  button.ghost{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer}
-  button:disabled{opacity:.45;cursor:default}
-  .cards{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;margin:14px 0}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center}
-  .card .name{font-size:20px;font-weight:700}
-  .card.a .name{color:var(--a)}.card.b .name{color:var(--b)}
-  .score{font-size:40px;font-weight:800;line-height:1.1}
-  .capbar{height:10px;background:#0a0d12;border-radius:5px;overflow:hidden;margin:8px 0 4px}
-  .capbar div{height:100%}
-  .card.a .capbar div{background:var(--a)}.card.b .capbar div{background:var(--b)}
-  .vs{align-self:center;font-size:22px;color:var(--muted);font-weight:700}
-  .order{background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:14px;margin:12px 0;font-size:17px}
-  .order .why{color:var(--muted);font-size:14px;margin-top:6px}
-  table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--text);min-height:100vh;
+    font:15px/1.55 "Segoe UI",system-ui,Roboto,"Helvetica Neue",sans-serif;
+    background:
+      radial-gradient(900px 480px at 12% -8%, rgba(255,138,61,.20), transparent 60%),
+      radial-gradient(900px 520px at 88% -10%, rgba(56,189,248,.20), transparent 60%),
+      radial-gradient(700px 500px at 50% 115%, rgba(129,140,248,.14), transparent 60%),
+      linear-gradient(180deg,#0a0f20 0%,var(--bg) 340px);}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+    background:
+      linear-gradient(rgba(99,124,199,.07) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(99,124,199,.07) 1px,transparent 1px);
+    background-size:44px 44px;
+    -webkit-mask-image:radial-gradient(ellipse 90% 60% at 50% 0%,#000 30%,transparent 75%);
+            mask-image:radial-gradient(ellipse 90% 60% at 50% 0%,#000 30%,transparent 75%);}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 22px 40px;position:relative}
+
+  /* ---------- header ---------- */
+  header{padding:30px 0 6px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .logo{width:58px;height:58px;flex:none;border-radius:16px;display:grid;place-items:center;
+    font-size:30px;background:linear-gradient(145deg,#2a1c07,#171106);
+    border:1px solid rgba(245,185,66,.55);
+    box-shadow:0 0 0 4px rgba(245,185,66,.08),0 10px 26px rgba(245,185,66,.22),inset 0 1px 0 rgba(255,255,255,.15)}
+  h1{margin:0;font-size:42px;line-height:1;font-weight:900;letter-spacing:.4px}
+  h1 .bot{background:linear-gradient(92deg,#fff 10%,#c7d2fe 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h1 .arena{background:linear-gradient(92deg,var(--a2),var(--gold) 55%,#ffe29a);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:var(--muted);font-size:15px;margin-top:5px;max-width:640px}
+  .tag b{color:var(--text)}
+  .headchips{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .hchip{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;
+    background:rgba(21,29,51,.8);border:1px solid var(--line);font-size:12.5px;color:var(--muted);font-weight:600}
+  .hchip .dot{width:8px;height:8px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good)}
+  .hchip b{color:var(--text)}
+
+  /* ---------- tabs ---------- */
+  nav{display:flex;gap:6px;margin:22px 0 16px;padding:6px;flex-wrap:wrap;
+    background:rgba(16,22,39,.85);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+  nav button{flex:1;min-width:140px;background:transparent;color:var(--muted);border:1px solid transparent;
+    padding:11px 14px;border-radius:11px;cursor:pointer;font-size:14.5px;font-weight:700;letter-spacing:.2px;
+    transition:all .15s}
+  nav button:hover{color:var(--text);background:rgba(51,68,122,.25)}
+  nav button.on{color:#14100a;background:linear-gradient(180deg,#ffd97a,var(--gold));
+    box-shadow:0 6px 18px rgba(245,185,66,.35),inset 0 1px 0 rgba(255,255,255,.6)}
+  main{background:linear-gradient(180deg,rgba(26,36,64,.55),rgba(16,22,39,.9));
+    border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow)}
+  .screen{display:none}.screen.on{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  h2{margin:0 0 4px;font-size:21px;font-weight:800}
+  h3{margin:20px 0 8px;font-size:16px;font-weight:800}
+  .sub{color:var(--muted);margin:0 0 16px;max-width:820px}
+  .muted{color:var(--muted)} .faint{color:var(--faint)}
+
+  /* ---------- controls ---------- */
+  .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end;padding:16px;margin-bottom:18px;
+    background:rgba(10,15,32,.65);border:1px solid var(--line);border-radius:16px}
+  label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:11.5px;
+    font-weight:700;letter-spacing:.9px;text-transform:uppercase}
+  select,input,textarea{background:#0b1122;color:var(--text);border:1px solid var(--line2);
+    border-radius:10px;padding:10px 12px;font-size:14.5px;outline:none;transition:border-color .15s,box-shadow .15s}
+  select:focus,input:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,185,66,.18)}
+  button.act{background:linear-gradient(180deg,#ffd97a,var(--gold));color:#171106;border:none;border-radius:11px;
+    padding:11px 20px;font-weight:800;font-size:14.5px;cursor:pointer;
+    box-shadow:0 8px 20px rgba(245,185,66,.30),inset 0 1px 0 rgba(255,255,255,.65);transition:transform .1s,box-shadow .15s}
+  button.act:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(245,185,66,.4),inset 0 1px 0 rgba(255,255,255,.65)}
+  button.ghost{background:var(--panel3);color:var(--text);border:1px solid var(--line2);border-radius:11px;
+    padding:11px 16px;font-weight:700;font-size:14.5px;cursor:pointer;transition:all .15s}
+  button.ghost:hover{border-color:var(--gold);color:#ffd97a}
+  button:disabled{opacity:.45;cursor:default;transform:none}
+  .transport{display:flex;gap:8px;align-items:center}
+  .transport .play{min-width:118px}
+  .meta{font-family:ui-monospace,Consolas,monospace;color:var(--muted);font-size:12.5px;
+    background:#0b1122;border:1px solid var(--line);border-radius:999px;padding:8px 14px}
+  .meta b{color:#ffd97a}
+
+  /* ---------- arena stage ---------- */
+  .stage{display:grid;grid-template-columns:1fr 252px 1fr;gap:16px;align-items:stretch;margin:4px 0 16px}
+  .botpanel{position:relative;border-radius:18px;padding:20px 20px 16px;text-align:center;overflow:hidden;
+    background:linear-gradient(180deg,var(--panel3),var(--panel));
+    border:1px solid var(--line);box-shadow:var(--shadow);transition:box-shadow .3s,border-color .3s}
+  .botpanel::before{content:"";position:absolute;inset:0 0 auto;height:5px}
+  .botpanel.a::before{background:linear-gradient(90deg,transparent,var(--a),var(--a2),transparent)}
+  .botpanel.b::before{background:linear-gradient(90deg,transparent,var(--b),var(--b2),transparent)}
+  .botpanel.a{background:radial-gradient(420px 220px at 50% -40px,rgba(255,138,61,.20),transparent 65%),linear-gradient(180deg,var(--panel3),var(--panel))}
+  .botpanel.b{background:radial-gradient(420px 220px at 50% -40px,rgba(56,189,248,.20),transparent 65%),linear-gradient(180deg,var(--panel3),var(--panel))}
+  .botpanel.winner.a{border-color:rgba(255,160,61,.8);box-shadow:0 0 0 2px rgba(255,138,61,.35),0 0 44px rgba(255,138,61,.35),var(--shadow)}
+  .botpanel.winner.b{border-color:rgba(56,189,248,.8);box-shadow:0 0 0 2px rgba(56,189,248,.35),0 0 44px rgba(56,189,248,.35),var(--shadow)}
+  .seat{position:absolute;top:14px;font-size:10.5px;font-weight:800;letter-spacing:1.4px;color:var(--faint)}
+  .botpanel.a .seat{left:16px}.botpanel.b .seat{right:16px}
+  .crown{position:absolute;top:10px;right:14px;font-size:20px;opacity:0;transform:translateY(-6px) rotate(-8deg);transition:all .3s}
+  .botpanel.b .crown{right:auto;left:14px}
+  .botpanel.winner .crown{opacity:1;transform:none}
+  .avatar{width:84px;height:84px;margin:8px auto 10px;border-radius:50%;display:grid;place-items:center;
+    font-size:42px;border:3px solid;background:#0b1122}
+  .botpanel.a .avatar{border-color:var(--a);box-shadow:0 0 0 5px rgba(255,138,61,.14),0 0 30px rgba(255,138,61,.35)}
+  .botpanel.b .avatar{border-color:var(--b);box-shadow:0 0 0 5px rgba(56,189,248,.14),0 0 30px rgba(56,189,248,.35)}
+  .botname{font-size:26px;font-weight:900;line-height:1.1}
+  .botpanel.a .botname{color:#ffc79a}.botpanel.b .botname{color:#a5e3ff}
+  .botdesc{color:var(--muted);font-size:12.5px;min-height:18px;margin-top:2px}
+  .scorelabel{margin-top:12px;font-size:10.5px;font-weight:800;letter-spacing:2px;color:var(--faint)}
+  .score{font-size:64px;font-weight:900;line-height:1.02;font-variant-numeric:tabular-nums;
+    text-shadow:0 4px 24px rgba(0,0,0,.55)}
+  .score small{font-size:16px;color:var(--muted);font-weight:700}
+  .caprow{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;
+    letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:12px 2px 6px}
+  .caprow b{color:var(--text);font-size:13px}
+  .capbar{height:14px;background:#070c1a;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .capbar div{height:100%;border-radius:7px;transition:width .45s ease}
+  .botpanel.a .capbar div{background:repeating-linear-gradient(115deg,var(--a) 0 10px,var(--a2) 10px 20px);
+    box-shadow:0 0 14px rgba(255,138,61,.55)}
+  .botpanel.b .capbar div{background:repeating-linear-gradient(115deg,var(--b) 0 10px,var(--b2) 10px 20px);
+    box-shadow:0 0 14px rgba(56,189,248,.55)}
+  .bidchip{margin-top:14px;display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;
+    background:#0b1122;border:1px dashed var(--line2);font-size:13px;color:var(--muted);font-weight:600}
+  .bidchip b{font-size:19px;color:var(--text);font-variant-numeric:tabular-nums}
+  .botpanel.winner .bidchip{border-style:solid}
+  .botpanel.winner.a .bidchip{border-color:var(--a);color:#ffc79a}
+  .botpanel.winner.b .bidchip{border-color:var(--b);color:#a5e3ff}
+
+  .center{display:flex;flex-direction:column;gap:12px}
+  .vsbadge{margin:2px auto 0;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;
+    font-size:23px;font-weight:900;letter-spacing:1px;color:#171106;
+    background:radial-gradient(circle at 35% 30%,#ffe9b0,var(--gold) 60%,#c98a1b);
+    border:3px solid rgba(255,233,176,.7);
+    box-shadow:0 0 0 6px rgba(245,185,66,.12),0 14px 32px rgba(245,185,66,.35)}
+  .leglabel{text-align:center;font-size:12px;font-weight:800;letter-spacing:1.6px;color:var(--muted);text-transform:uppercase}
+  .leglabel b{color:#ffd97a;font-size:14px}
+  .ordercard{flex:1;border-radius:16px;padding:16px;text-align:center;
+    background:linear-gradient(180deg,#1d1830,#141126);border:1px solid rgba(245,185,66,.45);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 30px rgba(0,0,0,.45)}
+  .ordercard .pkg{font-size:36px;line-height:1}
+  .ordercard .otitle{font-size:11px;font-weight:800;letter-spacing:1.8px;color:var(--gold);text-transform:uppercase;margin-top:6px}
+  .pips{display:flex;gap:5px;justify-content:center;margin:10px 0 4px}
+  .pips i{width:22px;height:14px;border-radius:4px;background:#2a2145;border:1px solid #453a75}
+  .pips i.on{background:linear-gradient(180deg,#ffd97a,var(--gold));border-color:#ffe9b0;box-shadow:0 0 10px rgba(245,185,66,.5)}
+  .ostats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+  .ostat{background:rgba(7,10,20,.55);border:1px solid var(--line);border-radius:11px;padding:8px 4px}
+  .ostat .v{font-size:21px;font-weight:900;font-variant-numeric:tabular-nums}
+  .ostat .k{font-size:9.5px;font-weight:800;letter-spacing:1.2px;color:var(--faint);text-transform:uppercase}
+  .ostat .v.ceil{color:#ffd97a}
+
+  .progress{display:flex;align-items:center;gap:14px;padding:12px 16px;margin-bottom:16px;
+    background:rgba(10,15,32,.65);border:1px solid var(--line);border-radius:14px}
+  .progress .plabel{font-size:11px;font-weight:800;letter-spacing:1.4px;color:var(--muted);
+    text-transform:uppercase;white-space:nowrap}
+  .dots{display:flex;gap:3px;flex-wrap:wrap;flex:1}
+  .dots i{width:11px;height:11px;border-radius:3.5px;background:#1c2747;border:1px solid #2b3a66}
+  .dots i.leg2{margin-left:0}
+  .dots i.gap{margin-left:12px}
+  .dots i.wa{background:var(--a);border-color:var(--a2);box-shadow:0 0 7px rgba(255,138,61,.6)}
+  .dots i.wb{background:var(--b);border-color:#7dd3fc;box-shadow:0 0 7px rgba(56,189,248,.6)}
+  .dots i.none{background:#39466e}
+  .dots i.cur{outline:2px solid #fff;outline-offset:1px}
+
+  .verdict{border-radius:16px;padding:16px 20px;margin-bottom:16px;font-size:16px;
+    background:linear-gradient(90deg,rgba(245,185,66,.13),rgba(21,29,51,.7) 55%);
+    border:1px solid rgba(245,185,66,.4)}
+  .verdict .why{color:var(--muted);font-size:14px;margin-top:5px}
+  .verdict .final{font-size:23px;font-weight:900;margin-top:8px}
+  .pill{display:inline-block;border:1px solid var(--line2);border-radius:999px;padding:2px 11px;
+    font-size:12px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;vertical-align:middle}
+  .pill b{color:#ffd97a}
+
+  /* ---------- tables / log ---------- */
+  .tablewrap{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:rgba(10,15,32,.55)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+  th{padding:11px 12px;text-align:right;font-size:10.5px;font-weight:800;letter-spacing:1.1px;
+    text-transform:uppercase;color:var(--faint);background:rgba(26,36,64,.8);border-bottom:1px solid var(--line)}
+  td{padding:8px 12px;text-align:right;border-bottom:1px solid rgba(38,50,84,.55);color:#c9d4f2}
   th:first-child,td:first-child{text-align:left}
-  tr.cur{background:#2a2113}
-  .winA{color:var(--a);font-weight:700}.winB{color:var(--b);font-weight:700}.muted{color:var(--muted)}
-  .meta{font-family:ui-monospace,Consolas,monospace;color:var(--muted);font-size:13px}
-  .meta b{color:var(--text)}
-  pre{background:#0a0d12;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-size:13.5px}
-  textarea{width:100%;min-height:110px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+  tbody tr{transition:background .12s}
+  tbody tr:hover{background:rgba(51,68,122,.18)}
+  tr.cur{background:linear-gradient(90deg,rgba(245,185,66,.16),rgba(245,185,66,.03))!important}
+  tr.cur td:first-child{box-shadow:inset 4px 0 0 var(--gold)}
+  .winbadge{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:800;font-size:12px}
+  .winbadge.a{background:rgba(255,138,61,.16);color:#ffb27a;border:1px solid rgba(255,138,61,.5)}
+  .winbadge.b{background:rgba(56,189,248,.14);color:#8fdcff;border:1px solid rgba(56,189,248,.5)}
+  .winbadge.none{background:rgba(95,109,148,.15);color:var(--muted);border:1px solid var(--line)}
+  .earn{color:var(--good);font-weight:800}
+  .pass{color:var(--faint);font-style:italic}
+
+  /* ---------- replay ---------- */
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:220px;height:10px;padding:0;
+    border-radius:6px;background:linear-gradient(90deg,var(--gold) var(--fill,0%),#1c2747 var(--fill,0%));
+    border:1px solid var(--line2);cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ffe9b0,var(--gold));border:2px solid #fff3d6;
+    box-shadow:0 4px 14px rgba(245,185,66,.55);cursor:grab}
+  input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ffe9b0,var(--gold));border:2px solid #fff3d6;cursor:grab}
+  .stepbtn{width:48px;height:48px;border-radius:50%!important;padding:0!important;font-size:17px!important}
+
+  /* ---------- leaderboard ---------- */
+  .podium{display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:14px;align-items:end;margin:6px 0 18px}
+  .pod{border-radius:18px;padding:20px 16px 16px;text-align:center;position:relative;
+    background:linear-gradient(180deg,var(--panel3),var(--panel));border:1px solid var(--line);box-shadow:var(--shadow)}
+  .pod .medal{font-size:40px;line-height:1}
+  .pod .avatar{width:66px;height:66px;font-size:33px;margin:10px auto 8px}
+  .pod .pname{font-size:21px;font-weight:900}
+  .pod .ppts{font-size:38px;font-weight:900;line-height:1.1;color:#ffd97a}
+  .pod .ppts small{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:1px}
+  .pod .prec{color:var(--muted);font-size:12.5px;margin-top:3px}
+  .pod.first{padding-top:28px;border-color:rgba(245,185,66,.65);
+    background:radial-gradient(360px 200px at 50% -30px,rgba(245,185,66,.25),transparent 65%),linear-gradient(180deg,#2a2416,var(--panel));
+    box-shadow:0 0 0 2px rgba(245,185,66,.22),0 0 44px rgba(245,185,66,.22),var(--shadow)}
+  .pod.first .medal{font-size:52px}.pod.first .pname{font-size:25px}.pod.first .ppts{font-size:46px}
+  .rankbadge{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;
+    font-weight:900;font-size:14px;background:#1c2747;border:1px solid var(--line2);color:var(--muted)}
+  .rankbadge.r1{background:linear-gradient(180deg,#ffe9b0,var(--gold));color:#171106;border-color:#ffe9b0}
+  .rankbadge.r2{background:linear-gradient(180deg,#f1f5f9,#94a3b8);color:#111827;border-color:#e2e8f0}
+  .rankbadge.r3{background:linear-gradient(180deg,#fbbf9d,#b45309);color:#1c0f04;border-color:#fbbf9d}
+  .botcell{display:flex;align-items:center;gap:11px}
+  .minavatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:19px;
+    background:#0b1122;border:2px solid var(--line2);flex:none}
+  .wdl{display:flex;height:11px;border-radius:6px;overflow:hidden;background:#131c36;min-width:130px}
+  .wdl i{display:block;height:100%}
+  .wdl .w{background:linear-gradient(90deg,#059669,var(--good))}
+  .wdl .d{background:#64748b}
+  .wdl .l{background:linear-gradient(90deg,#dc2626,var(--bad))}
+  .pts{font-size:19px;font-weight:900;color:#ffd97a}
+
+  /* ---------- compare ---------- */
+  .versus{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;margin:6px 0 18px;align-items:stretch}
+  .vcard{border-radius:18px;padding:20px;text-align:center;background:linear-gradient(180deg,var(--panel3),var(--panel));
+    border:1px solid var(--line);box-shadow:var(--shadow)}
+  .vcard.x{border-top:5px solid var(--b)} .vcard.y{border-top:5px solid var(--a)}
+  .vcard .vtag{font-size:11px;font-weight:800;letter-spacing:1.8px;color:var(--muted);text-transform:uppercase}
+  .vcard .vname{font-size:24px;font-weight:900;margin:4px 0 2px}
+  .vcard .vtotal{font-size:52px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+  .vcard.x .vtotal{color:#8fdcff}.vcard.y .vtotal{color:#ffb27a}
+  .vcard .vsub{color:var(--muted);font-size:13px}
+  .delta{align-self:center;text-align:center;padding:16px 18px;border-radius:16px;
+    background:rgba(10,15,32,.7);border:1px solid rgba(245,185,66,.45)}
+  .delta .dv{font-size:34px;font-weight:900;color:#ffd97a;line-height:1.05}
+  .delta .dk{font-size:10px;font-weight:800;letter-spacing:1.4px;color:var(--muted);text-transform:uppercase}
+  .up{color:var(--good);font-weight:900}.down{color:var(--bad);font-weight:900}.flat{color:var(--muted);font-weight:800}
+
+  /* ---------- developer ---------- */
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-  @media(max-width:820px){.grid2{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.vs{text-align:center}}
-  input[type=range]{width:320px}
-  .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12.5px;color:var(--muted)}
+  .devcard{background:rgba(10,15,32,.55);border:1px solid var(--line);border-radius:18px;padding:20px}
+  .devcard h3:first-child{margin-top:0}
+  .codewrap{border-radius:14px;overflow:hidden;border:1px solid var(--line2);margin:12px 0}
+  .codehead{display:flex;align-items:center;gap:7px;padding:9px 14px;background:#131c36;
+    font-size:12px;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+  .codehead i{width:11px;height:11px;border-radius:50%}
+  .codehead .r{background:#f87171}.codehead .y{background:#fbbf24}.codehead .g{background:#34d399}
+  pre{margin:0;background:#070c1a;padding:16px;overflow:auto;font-size:13px;line-height:1.6;
+    font-family:ui-monospace,Consolas,monospace;color:#c9d4f2}
+  code{font-family:ui-monospace,Consolas,monospace;background:#131c36;border:1px solid var(--line);
+    border-radius:6px;padding:1px 6px;font-size:.92em;color:#ffd97a}
+  textarea{width:100%;min-height:118px;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.55;resize:vertical}
+  .rules{margin:8px 0 0;padding-left:20px;color:#c9d4f2}
+  .rules li{margin:5px 0}
+  footer{margin-top:20px;text-align:center;color:var(--faint);font-size:12.5px}
+  footer .pill{margin:0 3px}
+  @media(max-width:900px){
+    .stage{grid-template-columns:1fr}.center{order:-1}
+    .podium,.versus,.grid2{grid-template-columns:1fr}
+    h1{font-size:34px}.score{font-size:52px}main{padding:16px}
+    .headchips{margin-left:0}
+  }
 </style>
 </head>
 <body>
+<div class="wrap">
 <header>
-  <h1>Bot<span class="arena">Arena</span></h1>
-  <span class="tag">Sealed-bid delivery duels between autonomous bots — every duel replayable from its seed.</span>
+  <div class="logo">🏟️</div>
+  <div>
+    <h1><span class="bot">Bot</span><span class="arena">Arena</span></h1>
+    <div class="tag">Sealed-bid delivery duels between autonomous bots.
+      <b>30 orders, twice — seats swapped.</b> Every duel replayable from its seed.</div>
+  </div>
+  <div class="headchips">
+    <span class="hchip"><span class="dot"></span> deterministic engine</span>
+    <span class="hchip">⚖️ lowest valid bid wins</span>
+    <span class="hchip">📦 capacity <b>24</b> · cost <b>3/unit</b></span>
+  </div>
 </header>
 <nav id="tabs">
-  <button data-s="arena" class="on">Arena</button>
-  <button data-s="replay">Replay</button>
-  <button data-s="board">Leaderboard</button>
-  <button data-s="compare">Version comparison</button>
-  <button data-s="dev">Developer</button>
+  <button data-s="arena" class="on">⚔️ Arena</button>
+  <button data-s="replay">⏪ Replay</button>
+  <button data-s="board">🏆 Leaderboard</button>
+  <button data-s="compare">🔀 Version comparison</button>
+  <button data-s="dev">🛠️ Developer</button>
 </nav>
 <main>
 
 <!-- ============ ARENA ============ -->
 <section id="s-arena" class="screen on">
-  <div class="row">
+  <div class="controls">
     <label>Bot A <select id="aBot"></select></label>
     <label>Bot B <select id="bBot"></select></label>
     <label>Seed <input id="seed" value="arena-1" size="14"></label>
-    <button class="act" id="newDuel">New duel</button>
-    <button class="ghost" id="playBtn">▶ Play</button>
-    <button class="ghost" id="stepBack">◀ Step</button>
-    <button class="ghost" id="stepFwd">Step ▶</button>
+    <button class="act" id="newDuel">⚔️ New duel</button>
+    <div class="transport">
+      <button class="ghost stepbtn" id="stepBack" title="Step back">◀</button>
+      <button class="act play" id="playBtn">▶ Play</button>
+      <button class="ghost stepbtn" id="stepFwd" title="Step forward">▶</button>
+    </div>
     <span class="meta" id="arenaMeta"></span>
   </div>
-  <div class="cards">
-    <div class="card a"><div class="name" id="nameA">—</div><div class="score" id="scoreA">0</div>
+
+  <div class="stage">
+    <div class="botpanel a" id="panelA">
+      <span class="seat" id="seatA">SEAT 0 · TIE PRIORITY</span><span class="crown">👑</span>
+      <div class="avatar" id="avatarA">🤖</div>
+      <div class="botname" id="nameA">—</div>
+      <div class="botdesc" id="descA"></div>
+      <div class="scorelabel">SCORE</div>
+      <div class="score"><span id="scoreA">0</span><small> pts</small></div>
+      <div class="caprow"><span>📦 Capacity</span><b id="capA">24 / 24</b></div>
       <div class="capbar"><div id="capBarA" style="width:100%"></div></div>
-      <div class="muted" id="capA">capacity 24 / 24</div></div>
-    <div class="vs" id="vsLabel">VS</div>
-    <div class="card b"><div class="name" id="nameB">—</div><div class="score" id="scoreB">0</div>
+      <div><span class="bidchip" id="bidChipA">sealed bid <b>—</b></span></div>
+    </div>
+
+    <div class="center">
+      <div class="vsbadge">VS</div>
+      <div class="leglabel" id="vsLabel">LEG <b>1</b> · ORDER <b>0/60</b></div>
+      <div class="ordercard" id="orderCard"></div>
+    </div>
+
+    <div class="botpanel b" id="panelB">
+      <span class="seat" id="seatB">SEAT 1</span><span class="crown">👑</span>
+      <div class="avatar" id="avatarB">🤖</div>
+      <div class="botname" id="nameB">—</div>
+      <div class="botdesc" id="descB"></div>
+      <div class="scorelabel">SCORE</div>
+      <div class="score"><span id="scoreB">0</span><small> pts</small></div>
+      <div class="caprow"><span>📦 Capacity</span><b id="capB">24 / 24</b></div>
       <div class="capbar"><div id="capBarB" style="width:100%"></div></div>
-      <div class="muted" id="capB">capacity 24 / 24</div></div>
+      <div><span class="bidchip" id="bidChipB">sealed bid <b>—</b></span></div>
+    </div>
   </div>
-  <div class="order" id="orderPanel">Pick two bots and a seed, then press <b>New duel</b>.</div>
+
+  <div class="progress">
+    <span class="plabel">Leg 1 → Leg 2<br><span class="faint" style="letter-spacing:.4px;text-transform:none">seats swap at 31</span></span>
+    <div class="dots" id="progressDots"></div>
+    <span class="meta" id="progressMeta"></span>
+  </div>
+
+  <div class="verdict" id="orderPanel">Pick two bots and a seed, then press <b>New duel</b>.</div>
   <div id="arenaLog"></div>
 </section>
 
 <!-- ============ REPLAY ============ -->
 <section id="s-replay" class="screen">
-  <div class="row">
+  <h2>⏪ Replay a finished duel</h2>
+  <p class="sub">A duel is fully determined by its seed and the two bots. Load one and step through
+    every order to see exactly why it was won or lost — the hash proves it is the same duel.</p>
+  <div class="controls">
     <label>Bot A <select id="rBotA"></select></label>
     <label>Bot B <select id="rBotB"></select></label>
     <label>Seed <input id="rSeed" value="arena-1" size="14"></label>
     <button class="act" id="loadReplay">Load replay</button>
-    <button class="ghost" id="rBack">◀</button>
+    <button class="ghost stepbtn" id="rBack" title="Previous order">◀</button>
     <input type="range" id="rSlider" min="0" max="60" value="0">
-    <button class="ghost" id="rFwd">▶</button>
+    <button class="ghost stepbtn" id="rFwd" title="Next order">▶</button>
     <span class="meta" id="replayMeta"></span>
   </div>
-  <div class="order" id="replayPanel">A finished duel is fully determined by its seed and the two bots.
-    Load one and step through every order to see why it was won or lost.</div>
+  <div class="progress">
+    <span class="plabel">Timeline</span>
+    <div class="dots" id="replayDots"></div>
+    <span class="meta" id="replayStepMeta"></span>
+  </div>
+  <div class="verdict" id="replayPanel">Load a replay to step through it order by order.</div>
   <div id="replayLog"></div>
 </section>
 
 <!-- ============ LEADERBOARD ============ -->
 <section id="s-board" class="screen">
-  <div class="row">
-    <label>Seeds per pair <input id="boardSeeds" type="number" value="10" min="1" max="100" style="width:80px"></label>
-    <button class="act" id="runBoard">Run round-robin</button>
-    <span class="muted">Every pair of built-in bots, both seat orders (each duel already plays the
-      order sequence twice with seats swapped). League points: 3 per win, 1 per draw.</span>
+  <h2>🏆 League leaderboard</h2>
+  <p class="sub">Round-robin of all built-in bots — every pair, both seat orders (each duel already
+    plays the order sequence twice with seats swapped). League points: <b>3 per win, 1 per draw</b>.</p>
+  <div class="controls">
+    <label>Seeds per pair <input id="boardSeeds" type="number" value="10" min="1" max="100" style="width:90px"></label>
+    <button class="act" id="runBoard">🏁 Run round-robin</button>
+    <span class="muted" id="boardNote">5 bots · 10 pairs · both seat orders in every duel.</span>
   </div>
-  <div id="boardOut"><p class="muted">Not run yet.</p></div>
+  <div id="boardOut"><p class="muted">Not run yet — press <b>Run round-robin</b>.</p></div>
 </section>
 
 <!-- ============ COMPARE ============ -->
 <section id="s-compare" class="screen">
-  <div class="row">
+  <h2>🔀 Version comparison</h2>
+  <p class="sub">Version X and version Y face the <b>same three opponents on the same seeds</b>, so the
+    only difference is the tuning. Below the totals: every order whose result changed between versions.</p>
+  <div class="controls">
     <label>Bot <select id="cBot"></select></label>
     <label>Version X <select id="cVerX"><option value="v1">v1</option><option value="v2">v2</option></select></label>
     <label>Version Y <select id="cVerY"><option value="v2">v2</option><option value="v1">v1</option></select></label>
-    <label>Seeds <input id="cSeeds" type="number" value="5" min="1" max="50" style="width:70px"></label>
+    <label>Seeds <input id="cSeeds" type="number" value="5" min="1" max="50" style="width:80px"></label>
     <button class="act" id="runCompare">Compare versions</button>
   </div>
-  <p class="muted">Version X and version Y face the same three opponents on the same seeds.
-    The table shows the score difference; below it, every order whose result changed between versions.</p>
-  <div id="compareOut"><p class="muted">Not run yet.</p></div>
+  <div id="compareOut"><p class="muted">Not run yet — press <b>Compare versions</b>.</p></div>
 </section>
 
 <!-- ============ DEVELOPER ============ -->
 <section id="s-dev" class="screen">
+  <h2>🛠️ Developer</h2>
+  <p class="sub">Write your own bot in a dozen lines, drop it into the arena, and export any duel
+    as JSON to replay it anywhere.</p>
   <div class="grid2">
-    <div>
+    <div class="devcard">
       <h3>The bot interface</h3>
       <p>A bot is a JavaScript function. On every order it receives the visible state and returns
          one hidden integer bid, or <code>null</code> to pass. A bid is valid only if it is above
          the bot's cost (3 points per capacity unit), not above the price ceiling, and the bot has
          enough capacity left. The lowest valid bid wins; equal bids go to the fixed seat priority
          (seat 0). The winner spends the capacity and earns its bid minus its cost.</p>
+      <div class="codewrap">
+        <div class="codehead"><i class="r"></i><i class="y"></i><i class="g"></i><span>my-bot.js</span></div>
 <pre>// state = {
 //   order: { size, ceiling },   // capacity units needed, max price
 //   capacity,                   // your remaining capacity (starts 24)
@@ -157,10 +438,11 @@ function myBot(state) {
   if (state.capacity &lt; state.order.size) return null;
   return Math.min(state.order.ceiling, cost + 2);
 }</pre>
-      <h3>Try your own bot</h3>
+      </div>
+      <h3>🤖 Try your own bot</h3>
       <p>Paste a bot function body (it receives <code>state</code>), name it, and it joins the
          bot pickers everywhere in the arena.</p>
-      <div class="row">
+      <div class="controls" style="margin-bottom:12px">
         <label>Name <input id="customName" value="MyBot" size="12"></label>
         <button class="act" id="addCustom">Add bot</button>
         <span class="muted" id="customMsg"></span>
@@ -170,25 +452,25 @@ if (state.capacity &lt; state.order.size) return null;
 const margin = state.ordersLeft &gt; 10 ? 1 : 4;
 return Math.min(state.order.ceiling, cost + margin);</textarea>
     </div>
-    <div>
-      <h3>Duel log export / import (JSON)</h3>
+    <div class="devcard">
+      <h3>💾 Duel log export / import (JSON)</h3>
       <p>Export the current arena duel as JSON, or paste a duel log and import it into the
          replay screen. The log carries the seed, both bots, every order with both bids, the
          winner and the reason — enough to reproduce the duel exactly.</p>
-      <div class="row">
+      <div class="controls" style="margin-bottom:12px">
         <button class="act" id="exportBtn">Export current duel</button>
         <button class="ghost" id="importBtn">Import into replay</button>
         <span class="muted" id="ioMsg"></span>
       </div>
       <textarea id="ioText" placeholder="Duel log JSON appears here…"></textarea>
-      <h3>Determinism</h3>
+      <h3>🎲 Determinism</h3>
       <p>The order sequence is generated from the seed with a seeded PRNG (mulberry32), and every
          built-in bot is a pure function of the visible state plus its own seeded stream. Same seed
          + same two bots ⇒ byte-identical duel log, every time. The short hash shown in the arena
          and replay is a fingerprint of that log: if two runs show the same hash, they are the
          same duel.</p>
-      <h3>Rules in short</h3>
-      <ul>
+      <h3>📜 Rules in short</h3>
+      <ul class="rules">
         <li>A duel is exactly 30 delivery orders, played twice with seats swapped (60 orders total).</li>
         <li>Each order needs 1–5 capacity units and pays at most 8–28 points (its price ceiling).</li>
         <li>Each bot starts each leg with 24 capacity units; cost is 3 points per unit.</li>
@@ -199,6 +481,12 @@ return Math.min(state.order.ceiling, cost + margin);</textarea>
   </div>
 </section>
 </main>
+<footer>
+  <span class="pill">offline · no network requests</span>
+  <span class="pill">same seed + same bots = same duel</span>
+  <span class="pill">BotArena</span>
+</footer>
+</div>
 <script>
 'use strict';
 /* ================= BotArena engine =================
@@ -400,6 +688,17 @@ function versioned(bot, version) {
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
+/* Visual identity per bot (UI only — never touches the duel log). */
+const BOT_STYLE = {
+  sprint: { icon: '⚡', color: '#facc15' },
+  marge:  { icon: '💎', color: '#f472b6' },
+  taktik: { icon: '♞',  color: '#a78bfa' },
+  zufall: { icon: '🎲', color: '#34d399' },
+  spar:   { icon: '🦊', color: '#f87171' },
+};
+const styleOf = (id) => BOT_STYLE[String(id).replace(/-v[12]$/, '')] || { icon: '🤖', color: '#93a1c4' };
+const descOf = (id) => (BOTS.find((b) => b.id === id) || {}).desc || '';
+
 document.querySelectorAll('#tabs button').forEach((btn) => {
   btn.onclick = () => {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b === btn));
@@ -412,45 +711,84 @@ function fillPickers() {
   for (const id of ['aBot', 'bBot', 'rBotA', 'rBotB', 'cBot']) {
     const sel = $(id), keep = sel.value;
     sel.innerHTML = BOTS.map((b) =>
-      '<option value="' + b.id + '">' + esc(b.name) + ' — ' + esc(b.desc) + '</option>').join('');
-    if (keep && botById(keep)) sel.value = keep;
+      '<option value="' + b.id + '">' + styleOf(b.id).icon + ' ' + esc(b.name) + ' — ' + esc(b.desc) + '</option>').join('');
+    if (keep && BOTS.some((b) => b.id === keep)) sel.value = keep;
   }
-  $('aBot').value = 'taktik'; $('bBot').value = 'sprint';
-  $('rBotA').value = 'taktik'; $('rBotB').value = 'sprint';
-  $('cBot').value = 'taktik';
+  if (!$('aBot').dataset.init) {
+    $('aBot').value = 'taktik'; $('bBot').value = 'marge';
+    $('rBotA').value = 'taktik'; $('rBotB').value = 'marge';
+    $('cBot').value = 'taktik';
+    $('aBot').dataset.init = '1';
+  }
 }
 fillPickers();
 
+function dotsHtml(log, step) {
+  return log.entries.map((e, i) => {
+    let cls = i === 30 ? 'gap ' : '';
+    if (i < step) cls += e.winner === 'A' ? 'wa' : e.winner === 'B' ? 'wb' : 'none';
+    if (i === step - 1) cls += ' cur';
+    return '<i class="' + cls + '" title="Leg ' + (e.leg + 1) + ' order ' + (e.index + 1) + '"></i>';
+  }).join('');
+}
+function bidHtml(bid) {
+  return bid === null || bid === undefined ? '<span class="pass">pass</span>' : '<b>' + bid + '</b>';
+}
 function logTable(log, upto) {
   const rows = log.entries.slice(0, upto).map((e, i) =>
-    '<tr' + (i === upto - 1 ? ' class="cur"' : '') + '><td>' + (e.leg + 1) + '.' + (e.index + 1) +
-    '</td><td>' + e.size + '</td><td>' + e.ceiling + '</td><td>' +
-    (e.bidA ?? 'pass') + '</td><td>' + (e.bidB ?? 'pass') + '</td><td class="' +
-    (e.winner === 'A' ? 'winA' : e.winner === 'B' ? 'winB' : 'muted') + '">' +
-    (e.winner === 'A' ? esc(log.nameA) : e.winner === 'B' ? esc(log.nameB) : '—') +
-    (e.earned ? ' +' + e.earned : '') + '</td><td>' + e.capA + ' / ' + e.capB +
-    '</td><td>' + e.scoreA + ' : ' + e.scoreB + '</td></tr>').join('');
-  return '<table><tr><th>Leg.order</th><th>Size</th><th>Ceiling</th><th>' + esc(log.nameA) +
-    ' bid</th><th>' + esc(log.nameB) + ' bid</th><th>Winner</th><th>Capacity A/B</th>' +
-    '<th>Score A:B</th></tr>' + rows + '</table>';
+    '<tr' + (i === upto - 1 ? ' class="cur"' : '') + '><td><b>' + (e.leg + 1) + '.' + (e.index + 1) +
+    '</b></td><td>📦 ' + e.size + '</td><td>' + e.ceiling + '</td><td>' +
+    bidHtml(e.bidA) + '</td><td>' + bidHtml(e.bidB) + '</td><td>' +
+    (e.winner
+      ? '<span class="winbadge ' + e.winner.toLowerCase() + '">' +
+        esc(e.winner === 'A' ? log.nameA : log.nameB) + '</span>' +
+        (e.earned ? ' <span class="earn">+' + e.earned + '</span>' : '')
+      : '<span class="winbadge none">unfilled</span>') +
+    '</td><td>' + e.capA + ' / ' + e.capB +
+    '</td><td><b>' + e.scoreA + ' : ' + e.scoreB + '</b></td></tr>').join('');
+  return '<div class="tablewrap"><table><thead><tr><th>Leg.order</th><th>Size</th><th>Ceiling</th><th>' +
+    esc(log.nameA) + ' bid</th><th>' + esc(log.nameB) + ' bid</th><th>Winner</th><th>Capacity A/B</th>' +
+    '<th>Score A:B</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
-function orderPanelHtml(log, step) {
-  if (step === 0) return 'Duel ready: 30 orders, then the same 30 with seats swapped. ' +
-    'Press <b>Step ▶</b> or <b>Play</b>. Seed <b>' + esc(log.seed) + '</b> · log hash <b>' + log.hash + '</b>';
+function orderCardHtml(log, step) {
+  if (step === 0) {
+    return '<div class="pkg">📦</div><div class="otitle">Next order</div>' +
+      '<div class="muted" style="margin-top:10px;font-size:13.5px">30 sealed-bid orders,<br>then seats swap.</div>' +
+      '<div class="ostats"><div class="ostat"><div class="v">30</div><div class="k">Orders</div></div>' +
+      '<div class="ostat"><div class="v">×2</div><div class="k">Legs</div></div>' +
+      '<div class="ostat"><div class="v ceil">24</div><div class="k">Capacity</div></div></div>';
+  }
+  const e = log.entries[step - 1];
+  const pips = [1, 2, 3, 4, 5].map((n) => '<i class="' + (n <= e.size ? 'on' : '') + '"></i>').join('');
+  return '<div class="pkg">📦</div><div class="otitle">Leg ' + (e.leg + 1) + ' · Order ' + (e.index + 1) + ' / 30</div>' +
+    '<div class="pips">' + pips + '</div>' +
+    '<div class="muted" style="font-size:12.5px">needs <b style="color:var(--text)">' + e.size +
+    ' capacity unit' + (e.size > 1 ? 's' : '') + '</b></div>' +
+    '<div class="ostats">' +
+    '<div class="ostat"><div class="v">' + e.size + '</div><div class="k">Size</div></div>' +
+    '<div class="ostat"><div class="v">' + COST_PER_UNIT * e.size + '</div><div class="k">Cost</div></div>' +
+    '<div class="ostat"><div class="v ceil">' + e.ceiling + '</div><div class="k">Ceiling</div></div></div>';
+}
+function verdictHtml(log, step) {
+  if (step === 0) return '⚔️ Duel ready: <b>' + esc(log.nameA) + '</b> vs <b>' + esc(log.nameB) +
+    '</b> — 30 orders, then the same 30 with seats swapped. Press <b>▶ Play</b> or step forward.' +
+    '<div class="why">Seed <span class="pill"><b>' + esc(log.seed) + '</b></span> ' +
+    'duel-log hash <span class="pill"><b>' + log.hash + '</b></span></div>';
   const e = log.entries[step - 1];
   const done = step >= log.entries.length;
-  let html = '<b>Leg ' + (e.leg + 1) + ' · order ' + (e.index + 1) + ' of 30</b> — size ' + e.size +
+  let html = '📦 <b>Leg ' + (e.leg + 1) + ' · order ' + (e.index + 1) + ' of 30</b> — size ' + e.size +
     ' units, ceiling ' + e.ceiling + ' points (cost ' + COST_PER_UNIT * e.size + '). ' +
-    esc(log.nameA) + ' bid <b>' + (e.bidA ?? 'pass') + '</b>, ' + esc(log.nameB) +
-    ' bid <b>' + (e.bidB ?? 'pass') + '</b>.' +
-    '<div class="why">Why: ' + esc(e.reason) + (e.earned ? ' · earned +' + e.earned + ' points' : '') + '</div>';
+    esc(log.nameA) + ' bid ' + bidHtml(e.bidA) + ', ' + esc(log.nameB) + ' bid ' + bidHtml(e.bidB) + '.' +
+    '<div class="why">⚖️ Why: ' + esc(e.reason) +
+    (e.earned ? ' · <span class="earn">earned +' + e.earned + ' points</span>' : '') + '</div>';
   if (done) {
-    html += '<div style="margin-top:8px;font-size:19px">' +
+    html += '<div class="final">' +
       (log.result === 'draw'
-        ? '🤝 <b>Draw</b> ' + log.totalA + ' : ' + log.totalB
-        : '🏆 <b>' + esc(log.result === 'A' ? log.nameA : log.nameB) + '</b> wins ' +
+        ? '🤝 Draw ' + log.totalA + ' : ' + log.totalB
+        : '🏆 ' + esc(log.result === 'A' ? log.nameA : log.nameB) + ' wins ' +
           log.totalA + ' : ' + log.totalB) +
-      ' <span class="pill">seed ' + esc(log.seed) + '</span> <span class="pill">hash ' + log.hash + '</span></div>';
+      '</div><div class="why">Seed <span class="pill"><b>' + esc(log.seed) + '</b></span> ' +
+      'duel-log hash <span class="pill"><b>' + log.hash + '</b></span></div>';
   }
   return html;
 }
@@ -461,18 +799,36 @@ function renderArena() {
   const { log, step } = arena;
   if (!log) return;
   const e = step > 0 ? log.entries[step - 1] : null;
+  const leg = e ? e.leg : 0;
+  $('avatarA').textContent = styleOf(log.botA).icon;
+  $('avatarB').textContent = styleOf(log.botB).icon;
   $('nameA').textContent = log.nameA; $('nameB').textContent = log.nameB;
+  $('descA').textContent = descOf(log.botA); $('descB').textContent = descOf(log.botB);
+  $('seatA').textContent = leg === 0 ? 'SEAT 0 · TIE PRIORITY' : 'SEAT 1';
+  $('seatB').textContent = leg === 0 ? 'SEAT 1' : 'SEAT 0 · TIE PRIORITY';
   $('scoreA').textContent = e ? e.scoreA : 0;
   $('scoreB').textContent = e ? e.scoreB : 0;
   const capA = e ? e.capA : START_CAPACITY, capB = e ? e.capB : START_CAPACITY;
   $('capBarA').style.width = (capA / START_CAPACITY * 100) + '%';
   $('capBarB').style.width = (capB / START_CAPACITY * 100) + '%';
-  $('capA').textContent = 'capacity ' + capA + ' / ' + START_CAPACITY;
-  $('capB').textContent = 'capacity ' + capB + ' / ' + START_CAPACITY;
-  $('vsLabel').textContent = step >= log.entries.length ? 'FINAL'
-    : 'leg ' + ((e ? e.leg : 0) + 1) + ' · ' + step + '/60';
+  $('capA').textContent = capA + ' / ' + START_CAPACITY;
+  $('capB').textContent = capB + ' / ' + START_CAPACITY;
+  $('bidChipA').innerHTML = e
+    ? (e.winner === 'A' ? '👑 winning bid ' : 'sealed bid ') + '<b>' + (e.bidA ?? 'pass') + '</b>'
+    : 'sealed bid <b>—</b>';
+  $('bidChipB').innerHTML = e
+    ? (e.winner === 'B' ? '👑 winning bid ' : 'sealed bid ') + '<b>' + (e.bidB ?? 'pass') + '</b>'
+    : 'sealed bid <b>—</b>';
+  $('panelA').classList.toggle('winner', !!e && e.winner === 'A');
+  $('panelB').classList.toggle('winner', !!e && e.winner === 'B');
+  $('vsLabel').innerHTML = step >= log.entries.length
+    ? '🏁 <b>FINAL</b>'
+    : 'LEG <b>' + (leg + 1) + '</b> · ORDER <b>' + step + '/60</b>';
+  $('orderCard').innerHTML = orderCardHtml(log, step);
+  $('progressDots').innerHTML = dotsHtml(log, step);
+  $('progressMeta').innerHTML = '<b>' + (e ? e.scoreA : 0) + ' : ' + (e ? e.scoreB : 0) + '</b>';
   $('arenaMeta').innerHTML = 'seed <b>' + esc(log.seed) + '</b> · hash <b>' + log.hash + '</b>';
-  $('orderPanel').innerHTML = orderPanelHtml(log, step);
+  $('orderPanel').innerHTML = verdictHtml(log, step);
   $('arenaLog').innerHTML = step ? logTable(log, step) : '';
 }
 function stopPlay() { if (arena.timer) { clearInterval(arena.timer); arena.timer = null; $('playBtn').textContent = '▶ Play'; } }
@@ -494,16 +850,21 @@ $('playBtn').onclick = () => {
   }, 650);
 };
 $('newDuel').onclick();
+/* Open mid-duel so the stage shows a live fight, not an empty board. */
+arena.step = 14; renderArena();
 
 /* ---- Replay ---- */
 let replay = { log: null, step: 0 };
 function renderReplay() {
   const { log, step } = replay;
   if (!log) return;
-  $('rSlider').max = log.entries.length; $('rSlider').value = step;
-  $('replayMeta').innerHTML = 'seed <b>' + esc(log.seed) + '</b> · hash <b>' + log.hash +
-    '</b> · order ' + step + '/' + log.entries.length;
-  $('replayPanel').innerHTML = orderPanelHtml(log, step);
+  const slider = $('rSlider');
+  slider.max = log.entries.length; slider.value = step;
+  slider.style.setProperty('--fill', (step / log.entries.length * 100) + '%');
+  $('replayMeta').innerHTML = 'seed <b>' + esc(log.seed) + '</b> · hash <b>' + log.hash + '</b>';
+  $('replayDots').innerHTML = dotsHtml(log, step);
+  $('replayStepMeta').innerHTML = 'order <b>' + step + '/' + log.entries.length + '</b>';
+  $('replayPanel').innerHTML = verdictHtml(log, step);
   $('replayLog').innerHTML = step ? logTable(log, step) : '';
 }
 $('loadReplay').onclick = () => {
@@ -514,9 +875,10 @@ $('rSlider').oninput = () => { replay.step = Number($('rSlider').value); renderR
 $('rFwd').onclick = () => { if (replay.log) { replay.step = Math.min(replay.log.entries.length, replay.step + 1); renderReplay(); } };
 $('rBack').onclick = () => { if (replay.log) { replay.step = Math.max(0, replay.step - 1); renderReplay(); } };
 $('loadReplay').onclick();
+replay.step = 14; renderReplay();
 
 /* ---- Leaderboard ---- */
-$('runBoard').onclick = () => {
+function runBoard() {
   const seeds = Math.max(1, Math.min(100, Number($('boardSeeds').value) || 10));
   const stats = new Map(BOTS.map((b) => [b.id,
     { bot: b, w: 0, d: 0, l: 0, pts: 0, score: 0, games: 0 }]));
@@ -530,25 +892,52 @@ $('runBoard').onclick = () => {
       else { A.d++; B.d++; A.pts++; B.pts++; }
     }
   }
-  const rows = [...stats.values()]
-    .sort((x, y) => y.pts - x.pts || (y.score / y.games) - (x.score / x.games))
-    .map((r, i) => '<tr><td>' + (i + 1) + '. <b>' + esc(r.bot.name) + '</b></td><td>' + r.w +
-      '</td><td>' + r.d + '</td><td>' + r.l + '</td><td><b>' + r.pts + '</b></td><td>' +
-      (r.score / r.games).toFixed(1) + '</td><td>' + r.games + '</td></tr>').join('');
-  $('boardOut').innerHTML = '<table><tr><th>Bot</th><th>Wins</th><th>Draws</th><th>Losses</th>' +
-    '<th>League points</th><th>Avg score</th><th>Duels</th></tr>' + rows + '</table>' +
-    '<p class="muted">Round-robin over ' + seeds + ' seed(s) per pair; every duel plays both seat orders.</p>';
-};
+  const ranked = [...stats.values()]
+    .sort((x, y) => y.pts - x.pts || (y.score / y.games) - (x.score / x.games));
+  const medals = ['🥇', '🥈', '🥉'];
+  const podOrder = [ranked[1], ranked[0], ranked[2]].filter(Boolean);
+  const podRank = [2, 1, 3];
+  let html = '<div class="podium">' + podOrder.map((r, i) => {
+    const rank = podRank[i], st = styleOf(r.bot.id);
+    return '<div class="pod' + (rank === 1 ? ' first' : '') + '">' +
+      '<div class="medal">' + medals[rank - 1] + '</div>' +
+      '<div class="avatar" style="border-color:' + st.color + '">' + st.icon + '</div>' +
+      '<div class="pname">' + esc(r.bot.name) + '</div>' +
+      '<div class="ppts">' + r.pts + ' <small>LEAGUE PTS</small></div>' +
+      '<div class="prec">' + r.w + 'W · ' + r.d + 'D · ' + r.l + 'L · avg ' +
+      (r.score / r.games).toFixed(1) + ' pts/duel</div></div>';
+  }).join('') + '</div>';
+  html += '<div class="tablewrap"><table><thead><tr><th>Rank · Bot</th><th>Record W-D-L</th>' +
+    '<th>Wins</th><th>Draws</th><th>Losses</th><th>League points</th><th>Avg score</th><th>Duels</th></tr></thead><tbody>' +
+    ranked.map((r, i) => {
+      const st = styleOf(r.bot.id), g = Math.max(1, r.games);
+      return '<tr><td><div class="botcell"><span class="rankbadge' + (i < 3 ? ' r' + (i + 1) : '') + '">' +
+        (i + 1) + '</span><span class="minavatar" style="border-color:' + st.color + '">' + st.icon +
+        '</span><b>' + esc(r.bot.name) + '</b></div></td>' +
+        '<td><div class="wdl"><i class="w" style="width:' + (r.w / g * 100) + '%"></i>' +
+        '<i class="d" style="width:' + (r.d / g * 100) + '%"></i>' +
+        '<i class="l" style="width:' + (r.l / g * 100) + '%"></i></div></td>' +
+        '<td>' + r.w + '</td><td>' + r.d + '</td><td>' + r.l + '</td>' +
+        '<td class="pts">' + r.pts + '</td><td>' + (r.score / r.games).toFixed(1) +
+        '</td><td>' + r.games + '</td></tr>';
+    }).join('') + '</tbody></table></div>' +
+    '<p class="muted">Round-robin over ' + seeds + ' seed(s) per pair; every duel plays both seat orders. ' +
+    'League points: 3 per win, 1 per draw.</p>';
+  $('boardOut').innerHTML = html;
+  $('boardNote').textContent = ranked.length + ' bots · ' + (ranked[0] ? ranked[0].games : 0) +
+    ' duels each · champion: ' + (ranked[0] ? ranked[0].bot.name : '—');
+}
+$('runBoard').onclick = runBoard;
+runBoard();
 
 /* ---- Version comparison ---- */
-$('runCompare').onclick = () => {
+function runCompare() {
   const bot = botById($('cBot').value);
   const vx = $('cVerX').value, vy = $('cVerY').value;
   const seeds = Math.max(1, Math.min(50, Number($('cSeeds').value) || 5));
   const opponents = BOTS.filter((b) => b.id !== bot.id).slice(0, 3);
-  let html = '<table><tr><th>Opponent</th><th>' + esc(bot.name + ' ' + vx) + ' total</th><th>' +
-    esc(bot.name + ' ' + vy) + ' total</th><th>Difference (Y − X)</th><th>Duels won X / Y</th></tr>';
-  const changed = [];
+  const perOpp = [], changed = [];
+  let grandX = 0, grandY = 0, winsX = 0, winsY = 0;
   for (const opp of opponents) {
     let tx = 0, ty = 0, wx = 0, wy = 0;
     for (let s = 1; s <= seeds; s++) {
@@ -567,20 +956,49 @@ $('runCompare').onclick = () => {
         }
       }
     }
-    html += '<tr><td><b>' + esc(opp.name) + '</b></td><td>' + tx + '</td><td>' + ty +
-      '</td><td><b>' + (ty - tx > 0 ? '+' : '') + (ty - tx) + '</b></td><td>' + wx + ' / ' + wy + '</td></tr>';
+    perOpp.push({ opp, tx, ty, wx, wy });
+    grandX += tx; grandY += ty; winsX += wx; winsY += wy;
   }
-  html += '</table><h3>Orders where the result changed (' + changed.length + ')</h3>';
+  const delta = grandY - grandX, st = styleOf(bot.id);
+  const deltaCls = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
+  let html = '<div class="versus">' +
+    '<div class="vcard x"><div class="vtag">Version X</div>' +
+    '<div class="avatar" style="border-color:' + st.color + ';width:66px;height:66px;font-size:33px">' + st.icon + '</div>' +
+    '<div class="vname">' + esc(bot.name) + ' ' + vx + '</div>' +
+    '<div class="vtotal">' + grandX + '</div>' +
+    '<div class="vsub">total points · ' + winsX + ' duels won</div></div>' +
+    '<div class="delta"><div class="dk">Difference Y − X</div>' +
+    '<div class="dv ' + deltaCls + '">' + (delta > 0 ? '+' : '') + delta + '</div>' +
+    '<div class="dk">' + changed.length + ' orders changed</div></div>' +
+    '<div class="vcard y"><div class="vtag">Version Y</div>' +
+    '<div class="avatar" style="border-color:' + st.color + ';width:66px;height:66px;font-size:33px">' + st.icon + '</div>' +
+    '<div class="vname">' + esc(bot.name) + ' ' + vy + '</div>' +
+    '<div class="vtotal">' + grandY + '</div>' +
+    '<div class="vsub">total points · ' + winsY + ' duels won</div></div></div>';
+  html += '<div class="tablewrap"><table><thead><tr><th>Opponent</th><th>' + esc(bot.name + ' ' + vx) +
+    ' total</th><th>' + esc(bot.name + ' ' + vy) + ' total</th><th>Difference (Y − X)</th>' +
+    '<th>Duels won X / Y</th></tr></thead><tbody>' +
+    perOpp.map((r) => {
+      const d = r.ty - r.tx, so = styleOf(r.opp.id);
+      return '<tr><td><div class="botcell"><span class="minavatar" style="border-color:' + so.color + '">' +
+        so.icon + '</span><b>' + esc(r.opp.name) + '</b></div></td><td>' + r.tx + '</td><td>' + r.ty +
+        '</td><td class="' + (d > 0 ? 'up' : d < 0 ? 'down' : 'flat') + '">' + (d > 0 ? '+' : '') + d +
+        '</td><td>' + r.wx + ' / ' + r.wy + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  html += '<h3>🔀 Orders where the result changed (' + changed.length + ')</h3>';
   html += changed.length
-    ? '<table><tr><th>Opponent</th><th>Seed</th><th>Leg.order</th><th>Size</th><th>Ceiling</th><th>' +
-      vx + ' bid → winner</th><th>' + vy + ' bid → winner</th></tr>' +
-      changed.slice(0, 120).map((c) => '<tr><td>' + esc(c.opp) + '</td><td>' + esc(c.seed) +
+    ? '<div class="tablewrap"><table><thead><tr><th>Opponent</th><th>Seed</th><th>Leg.order</th><th>Size</th><th>Ceiling</th><th>' +
+      vx + ' bid → winner</th><th>' + vy + ' bid → winner</th></tr></thead><tbody>' +
+      changed.slice(0, 120).map((c) => '<tr><td><b>' + esc(c.opp) + '</b></td><td>' + esc(c.seed) +
         '</td><td>' + c.leg + '.' + c.index + '</td><td>' + c.size + '</td><td>' + c.ceiling +
-        '</td><td>' + c.x + '</td><td>' + c.y + '</td></tr>').join('') + '</table>' +
+        '</td><td>' + c.x + '</td><td>' + c.y + '</td></tr>').join('') +
+      '</tbody></table></div>' +
       (changed.length > 120 ? '<p class="muted">…and ' + (changed.length - 120) + ' more.</p>' : '')
     : '<p class="muted">No order changed between the two versions on these seeds.</p>';
   $('compareOut').innerHTML = html;
-};
+}
+$('runCompare').onclick = runCompare;
+runCompare();
 
 /* ---- Developer: custom bot + JSON io ---- */
 $('addCustom').onclick = () => {
@@ -594,7 +1012,10 @@ $('addCustom').onclick = () => {
     const existing = BOTS.findIndex((b) => b.id === id);
     const def = { id, name, desc: 'your custom bot', create: () => fn };
     if (existing >= 0) BOTS[existing] = def; else BOTS.push(def);
+    const keep = { a: $('aBot').value, b: $('bBot').value, ra: $('rBotA').value, rb: $('rBotB').value, c: $('cBot').value };
     fillPickers();
+    $('aBot').value = keep.a; $('bBot').value = keep.b;
+    $('rBotA').value = keep.ra; $('rBotB').value = keep.rb; $('cBot').value = keep.c;
     $('customMsg').textContent = '✓ ' + name + ' added to the bot pickers.';
   } catch (err) {
     $('customMsg').textContent = '✗ ' + err.message;
